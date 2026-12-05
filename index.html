@@ -100,6 +100,8 @@
   html.big #pad { font-size: max(14px, 2.4dvh); }
   @media (orientation: landscape) { html.big #time { font-size: min(34vw, 66dvh); } }
 
+  #dbg { position: fixed; left: 8px; right: 8px; bottom: max(env(safe-area-inset-bottom), 8px); z-index: 20; margin: 0; padding: 8px; background: rgba(0,0,0,.8); color: #7fff9f; font: 12px ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
+
   /* Buzzer flash */
   #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #ff2a2a; mix-blend-mode: screen; z-index: 5; }
   body.buzzing #flash { animation: flash .3s steps(2, jump-none) infinite; }
@@ -289,10 +291,21 @@
   });
 
   // ---------- Controller (Gamepad API, standard mapping) ----------
-  const prev = {};          // pad index -> [A pressed, B pressed]
-  let everSeen = false;
+  // A = button 0 (Menu/9 also works), B = button 1 (View/8 also works). Fires on press, not hold.
+  const prev = {};          // pad key -> [A down, B down]
+  const known = {};         // pads seen via gamepadconnected (fallback if getGamepads is empty)
+  let everSeen = false, lastAction = "none", evCount = 0;
+  const DEBUG = /[?&]debug\b/.test(location.search);
+  const dbg = DEBUG ? Object.assign(document.body.appendChild(document.createElement("pre")), { id: "dbg" }) : null;
+  const down = (p, i) => { const btn = p.buttons[i]; return !!btn && (btn.pressed || btn.value > 0.5); };
+  function getPads() {
+    let pads = [];
+    try { pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : []; } catch (e) {}
+    if (!pads.length) pads = Object.values(known).filter(p => p && p.connected !== false);
+    return pads;
+  }
   function pollPads() {
-    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    const pads = getPads();
     let status;
     if (pads.length) {
       everSeen = true;
@@ -302,16 +315,24 @@
     }
     if (padEl.textContent !== status[1]) { padEl.textContent = status[1]; padEl.className = status[0]; }
     for (const p of pads) {
-      const a = !!(p.buttons[0] && p.buttons[0].pressed);
-      const b = !!(p.buttons[1] && p.buttons[1].pressed);
-      const was = prev[p.index] || [a, b];   // first sighting: don't fire on a held button
-      if (a && !was[0]) pressA();
-      if (b && !was[1]) pressB();
-      prev[p.index] = [a, b];
+      const key = p.index + "|" + p.id;
+      const a = down(p, 0) || down(p, 9);
+      const b = down(p, 1) || down(p, 8);
+      const was = prev[key] || [false, false];   // Safari reveals the pad on a press: count that press
+      if (a && !was[0]) { lastAction = "A"; pressA(); }
+      if (b && !was[1]) { lastAction = "B"; pressB(); }
+      prev[key] = [a, b];
+    }
+    if (dbg) {
+      dbg.textContent = [
+        `getGamepads: ${typeof navigator.getGamepads}  secure: ${window.isSecureContext}  standalone: ${!!navigator.standalone}`,
+        `connect events: ${evCount}  pads: ${pads.length}  last action: ${lastAction}  phase: ${phase}`,
+        ...pads.map(p => `#${p.index} ${p.id} [${p.mapping || "no mapping"}] buttons down: ${p.buttons.map((x, i) => (x.pressed || x.value > 0.5) ? i : null).filter(x => x !== null).join(",") || "-"}`),
+      ].join("\n");
     }
   }
-  window.addEventListener("gamepadconnected", () => { everSeen = true; });
-  window.addEventListener("gamepaddisconnected", (e) => { delete prev[e.gamepad.index]; });
+  window.addEventListener("gamepadconnected", (e) => { everSeen = true; evCount++; known[e.gamepad.index] = e.gamepad; });
+  window.addEventListener("gamepaddisconnected", (e) => { delete known[e.gamepad.index]; for (const k in prev) if (k.startsWith(e.gamepad.index + "|")) delete prev[k]; });
 
   // ---------- Keyboard fallback for testing: Space = A, R = B ----------
   window.addEventListener("keydown", (e) => {
