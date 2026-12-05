@@ -91,14 +91,16 @@
   }
 
 
-  /* ?big : no picture, giant digits (for a TV) */
-  html.big #hero { display: none; }
-  html.big #app { grid-template-rows: 1fr; grid-template-columns: 1fr; grid-template-areas: "panel"; }
-  html.big #time { font-size: min(36vw, 62dvh); }
-  html.big #bar { width: 94%; height: max(22px, 5dvh); }
-  html.big #hint { font-size: max(16px, 3.2dvh); }
-  html.big #pad { font-size: max(14px, 2.4dvh); }
-  @media (orientation: landscape) { html.big #time { font-size: min(34vw, 66dvh); } }
+  /* ?big : TV mode, picture + extra-big digits */
+  html.big #time { font-size: min(30vw, 21dvh); }
+  html.big #bar { height: max(18px, 3dvh); }
+  html.big #hint { font-size: max(15px, 2.4dvh); }
+  @media (orientation: landscape) {
+    html.big #app { gap: 2vw; }
+    html.big #time { font-size: min(25vw, 48dvh); }
+    html.big #hint { font-size: max(15px, 3.6dvh); }
+    html.big #pad { font-size: max(13px, 2.8dvh); }
+  }
 
   #dbg { position: fixed; left: 8px; right: 8px; bottom: max(env(safe-area-inset-bottom), 8px); z-index: 20; margin: 0; padding: 8px; background: rgba(0,0,0,.8); color: #7fff9f; font: 12px ui-monospace, monospace; white-space: pre-wrap; pointer-events: none; }
 
