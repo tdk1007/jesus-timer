@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="format-detection" content="telephone=no">
 <title>Jesus Timer</title>
+<script>if (/[?&]big\b/.test(location.search)) document.documentElement.classList.add("big");</script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="icon" href="assets/icon-192.png">
@@ -88,6 +89,16 @@
     }
     #time { font-size: min(21vw, 34dvh); }
   }
+
+
+  /* ?big : no picture, giant digits (for a TV) */
+  html.big #hero { display: none; }
+  html.big #app { grid-template-rows: 1fr; grid-template-columns: 1fr; grid-template-areas: "panel"; }
+  html.big #time { font-size: min(36vw, 62dvh); }
+  html.big #bar { width: 94%; height: max(22px, 5dvh); }
+  html.big #hint { font-size: max(16px, 3.2dvh); }
+  html.big #pad { font-size: max(14px, 2.4dvh); }
+  @media (orientation: landscape) { html.big #time { font-size: min(34vw, 66dvh); } }
 
   /* Buzzer flash */
   #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #ff2a2a; mix-blend-mode: screen; z-index: 5; }
