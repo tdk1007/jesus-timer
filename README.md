@@ -8,9 +8,10 @@ A 40-second countdown for iPhone, driven by an Xbox controller. One static page,
    Xbox controller, turn it on with the Xbox button, then hold the small **pair button on top**
    (next to the charging port) until the Xbox light **flashes fast**. Tap "Xbox Wireless
    Controller" when it shows up under Other Devices.
-2. **Open the URL in Safari** (it must be Safari).
-3. **Share → Add to Home Screen → Add.** From now on, open it from the Home Screen icon: it runs
-   full screen with no Safari bars.
+2. **Open https://tdk1007.github.io/jesus-timer/?big in Safari** and keep using it in Safari.
+   Don't use Add to Home Screen: iPhone blocks game controllers in Home Screen web apps.
+3. For more screen, tap the page menu button in the address bar and choose **Hide Toolbar**
+   (on older iOS it's under **aA**).
 4. **Turn the sound up.** Flip the ringer switch on (no orange showing) and press volume up.
    The page also asks iOS to play sound even when silenced, but the ringer on is the safe bet.
 
