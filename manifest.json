@@ -2,7 +2,7 @@
   "name": "Jesus Timer",
   "short_name": "Jesus Timer",
   "description": "40-second countdown, controlled by an Xbox controller.",
-  "start_url": "./index.html",
+  "start_url": "./index.html?big",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",

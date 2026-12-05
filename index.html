@@ -311,7 +311,10 @@
       everSeen = true;
       status = ["ok", "Controller connected"];
     } else {
-      status = everSeen ? ["no", "Controller disconnected. Press any button to reconnect"] : ["", "Press any button on the controller"];
+      status = everSeen ? ["no", "Controller disconnected. Press any button to reconnect"]
+             : (navigator.standalone || matchMedia("(display-mode: standalone)").matches)
+               ? ["no", "iPhone blocks controllers in Home Screen apps. Open the link in Safari instead."]
+               : ["", "Press any button on the controller"];
     }
     if (padEl.textContent !== status[1]) { padEl.textContent = status[1]; padEl.className = status[0]; }
     for (const p of pads) {
