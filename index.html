@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jesus Timer">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<title>Jesus Timer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="preload" as="image" href="assets/ready.webp">
+<link rel="preload" as="image" href="assets/running.webp">
+<link rel="preload" as="image" href="assets/halfway.webp">
+<link rel="preload" as="image" href="assets/final5.webp">
+<link rel="preload" as="image" href="assets/timesup.webp">
+<style>
+  :root {
+    --bg: #0d0d10; --fg: #f4f4f4; --dim: #8a8a93;
+    --ok: #3ddc84; --warn: #ffb020; --hot: #ff3b3b;
+    --bar: var(--ok);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", system-ui, sans-serif;
+    overscroll-behavior: none; touch-action: manipulation;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-text-size-adjust: 100%;
+  }
+  body { position: fixed; inset: 0; }
+
+  #app {
+    position: absolute; inset: 0; height: 100dvh;
+    padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 12px)
+             max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 12px);
+    display: grid; gap: 2dvh;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "hero" "panel";
+  }
+
+  /* Hero: all 5 images stacked in one fixed box; only opacity changes -> no layout shift */
+  #hero { grid-area: hero; position: relative; min-height: 0; display: flex; justify-content: center; }
+  #frame {
+    position: relative; height: 100%; aspect-ratio: 3 / 4; max-width: 100%;
+    border-radius: 22px; overflow: hidden; background: #c9c5c0;
+    box-shadow: 0 10px 40px rgba(0,0,0,.5);
+  }
+  #frame img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    opacity: 0; pointer-events: none;
+  }
+  #frame img.on { opacity: 1; }
+
+  #panel { grid-area: panel; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2dvh; min-width: 0; }
+  #time {
+    font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: .9;
+    font-size: min(30vw, 19dvh);
+  }
+  #time .tenths { font-size: .55em; opacity: .85; }
+  #bar { width: min(92%, 640px); height: max(14px, 2.2dvh); border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+  #fill { height: 100%; width: 100%; background: var(--bar); border-radius: inherit; transform-origin: left center; will-change: transform; }
+  #hint { font-size: max(13px, 1.9dvh); color: var(--dim); text-align: center; }
+  #hint b { color: var(--fg); }
+  #pad { font-size: max(12px, 1.6dvh); color: var(--dim); }
+  #pad.ok::before { content: "● "; color: var(--ok); }
+  #pad.no::before { content: "● "; color: var(--hot); }
+
+  body.warn { --bar: var(--warn); }
+  body.hot  { --bar: var(--hot); }
+  body.hot #time { color: var(--hot); }
+  body.paused #time { opacity: .55; }
+  body.done #time { color: var(--ok); }
+
+  @media (orientation: landscape) {
+    #app {
+      grid-template-rows: minmax(0, 1fr);
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "hero panel";
+      gap: 3vw;
+    }
+    #time { font-size: min(21vw, 34dvh); }
+  }
+
+  /* Buzzer flash */
+  #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: #ff2a2a; mix-blend-mode: screen; z-index: 5; }
+  body.buzzing #flash { animation: flash .3s steps(2, jump-none) infinite; }
+  @keyframes flash { 0% { opacity: 0; } 100% { opacity: .75; } }
+
+  /* Tap-to-arm overlay */
+  #arm {
+    position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 2dvh;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(0,0,0,.86); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    cursor: pointer;
+  }
+  #arm[hidden] { display: none; }
+  #arm .big { font-size: min(13vw, 13dvh); font-weight: 800; }
+  #arm .small { font-size: max(15px, 2.2dvh); color: #bbb; max-width: 30em; padding: 0 1em; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hero"><div id="frame">
+    <img data-state="ready"   src="assets/ready.webp"   alt="" class="on" decoding="sync">
+    <img data-state="running" src="assets/running.webp" alt="" decoding="sync">
+    <img data-state="halfway" src="assets/halfway.webp" alt="" decoding="sync">
+    <img data-state="final5"  src="assets/final5.webp"  alt="" decoding="sync">
+    <img data-state="timesup" src="assets/timesup.webp" alt="" decoding="sync">
+  </div></div>
+  <div id="panel">
+    <div id="time" aria-live="off">40<span class="tenths">.0</span></div>
+    <div id="bar"><div id="fill"></div></div>
+    <div id="hint"><b>A</b> start / pause &nbsp;·&nbsp; <b>B</b> reset</div>
+    <div id="pad">Press any button on the controller</div>
+  </div>
+</div>
+<div id="flash"></div>
+<div id="arm">
+  <div class="big">Tap to start</div>
+  <div class="small">One tap turns the sound on. After that, the controller does everything.</div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const DURATION = 40;           // seconds
+  const HALFWAY_AT = 20, FINAL_AT = 5;
+  const BUZZ_SECONDS = 3;
+
+  const $ = (id) => document.getElementById(id);
+  const timeEl = $("time"), fillEl = $("fill"), padEl = $("pad"), armEl = $("arm");
+  const imgs = Object.fromEntries([...document.querySelectorAll("#frame img")].map(i => [i.dataset.state, i]));
+  // Decode every image up front so swaps are instant.
+  Object.values(imgs).forEach(i => i.decode && i.decode().catch(() => {}));
+
+  // ---------- Timer state (performance.now based) ----------
+  // phase: "idle" | "running" | "paused" | "done"
+  let phase = "idle", startedAt = 0, accumulated = 0;
+  const elapsed = () => accumulated + (phase === "running" ? (performance.now() - startedAt) / 1000 : 0);
+  const remaining = () => phase === "done" ? 0 : Math.max(0, DURATION - elapsed());
+
+  function start()  { stopBuzzer(); accumulated = 0; startedAt = performance.now(); phase = "running"; }
+  function pause()  { accumulated += (performance.now() - startedAt) / 1000; phase = "paused"; }
+  function resume() { startedAt = performance.now(); phase = "running"; }
+  function reset()  { stopBuzzer(); accumulated = 0; phase = "idle"; }
+  function finish() { accumulated = DURATION; phase = "done"; startBuzzer(); }
+
+  function pressA() {
+    if (phase === "idle" || phase === "done") start();
+    else if (phase === "running") pause();
+    else resume();
+  }
+  function pressB() { reset(); }
+
+  // ---------- Rendering ----------
+  let shownImg = "ready", shownText = "", shownClass = "";
+  function imageFor(rem) {
+    if (phase === "idle") return "ready";
+    if (phase === "done" || rem <= 0) return "timesup";
+    if (rem <= FINAL_AT) return "final5";
+    if (rem <= HALFWAY_AT) return "halfway";
+    return "running";
+  }
+  function render() {
+    const rem = remaining();
+    const tenths = Math.ceil(rem * 10 - 1e-6);              // 40.0 ... 0.1, then 0.0 only at the end
+    const text = `${Math.floor(tenths / 10)}<span class="tenths">.${tenths % 10}</span>`;
+    if (text !== shownText) { timeEl.innerHTML = text; shownText = text; }
+    fillEl.style.transform = `scaleX(${rem / DURATION})`;
+    const img = imageFor(rem);
+    if (img !== shownImg) { imgs[shownImg].classList.remove("on"); imgs[img].classList.add("on"); shownImg = img; }
+    const cls = [phase, rem <= FINAL_AT && phase !== "idle" && phase !== "done" ? "hot" : rem <= HALFWAY_AT && phase !== "idle" && phase !== "done" ? "warn" : "", buzzing ? "buzzing" : ""].join(" ").trim();
+    if (cls !== shownClass) { document.body.className = cls; shownClass = cls; }
+  }
+
+  // ---------- Sound: final buzzer only ----------
+  let ctx = null, buzzNodes = null, buzzing = false, buzzTimer = 0;
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+
+  function armAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!ctx) ctx = new AC();
+      ctx.resume();
+      // Silent buffer unlocks audio on iOS.
+      const b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
+      s.buffer = b; s.connect(ctx.destination); s.start(0);
+    } catch (e) { console.warn("audio arm failed", e); }
+  }
+
+  function startBuzzer() {
+    stopBuzzer();
+    buzzing = true;
+    window.__buzzCount = (window.__buzzCount || 0) + 1;
+    clearTimeout(buzzTimer);
+    buzzTimer = setTimeout(stopBuzzer, BUZZ_SECONDS * 1000 + 100);
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02;
+    const master = ctx.createGain(); master.gain.value = 1;
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -6; comp.knee.value = 0; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.05;
+    master.connect(comp); comp.connect(ctx.destination);
+
+    // Two harsh tones (like an old bell/phone ringer), amplitude-chopped at 25 Hz for the "rrrring".
+    const env = ctx.createGain(); env.gain.value = 0; env.connect(master);
+    const chop = ctx.createGain(); chop.gain.value = 0.5; chop.connect(env);
+    const lfo = ctx.createOscillator(); lfo.type = "square"; lfo.frequency.value = 25;
+    const lfoDepth = ctx.createGain(); lfoDepth.gain.value = 0.5;
+    lfo.connect(lfoDepth); lfoDepth.connect(chop.gain);
+    const oscs = [880, 1175, 1760].map((f, i) => {
+      const o = ctx.createOscillator(); o.type = i === 2 ? "sine" : "square"; o.frequency.value = f;
+      const g = ctx.createGain(); g.gain.value = i === 2 ? 0.25 : 0.4; o.connect(g); g.connect(chop);
+      return o;
+    });
+    // Ring-ring pattern: 0.4 on, 0.2 off, 0.4 on, 0.5 off ... for BUZZ_SECONDS.
+    const pattern = [[0, 0.4], [0.6, 1.0], [1.5, 1.9], [2.1, 2.5], [2.6, 3.0]];
+    for (const [a, b] of pattern) {
+      if (a >= BUZZ_SECONDS) break;
+      env.gain.setValueAtTime(0, t0 + a);
+      env.gain.linearRampToValueAtTime(1, t0 + a + 0.01);
+      env.gain.setValueAtTime(1, t0 + Math.min(b, BUZZ_SECONDS) - 0.01);
+      env.gain.linearRampToValueAtTime(0, t0 + Math.min(b, BUZZ_SECONDS));
+    }
+    const stopAt = t0 + BUZZ_SECONDS + 0.05;
+    [lfo, ...oscs].forEach(o => { o.start(t0); o.stop(stopAt); });
+    buzzNodes = { master, oscs: [lfo, ...oscs] };
+  }
+
+  function stopBuzzer() {
+    clearTimeout(buzzTimer);
+    buzzing = false;
+    if (buzzNodes) {
+      try { buzzNodes.master.gain.value = 0; buzzNodes.oscs.forEach(o => { try { o.stop(); } catch (e) {} }); buzzNodes.master.disconnect(); } catch (e) {}
+      buzzNodes = null;
+    }
+  }
+
+  // ---------- Tap-to-arm overlay ----------
+  function showArm() { armEl.hidden = false; }
+  function onArmTap(e) {
+    e.preventDefault();
+    armAudio();
+    armEl.hidden = true;
+    requestWakeLock();
+  }
+  armEl.addEventListener("touchend", onArmTap, { passive: false });
+  armEl.addEventListener("click", onArmTap);
+
+  // ---------- Screen wake lock ----------
+  let wakeLock = null;
+  async function requestWakeLock() {
+    try {
+      if ("wakeLock" in navigator && document.visibilityState === "visible") {
+        wakeLock = await navigator.wakeLock.request("screen");
+      }
+    } catch (e) { /* not supported or denied: README says set Auto-Lock to Never */ }
+  }
+  requestWakeLock();
+
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    requestWakeLock();
+    if (ctx) {
+      try { await ctx.resume(); } catch (e) {}
+      if (ctx.state !== "running") showArm();
+    } else {
+      showArm();
+    }
+  });
+
+  // ---------- Controller (Gamepad API, standard mapping) ----------
+  const prev = {};          // pad index -> [A pressed, B pressed]
+  let everSeen = false;
+  function pollPads() {
+    const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+    let status;
+    if (pads.length) {
+      everSeen = true;
+      status = ["ok", "Controller connected"];
+    } else {
+      status = everSeen ? ["no", "Controller disconnected. Press any button to reconnect"] : ["", "Press any button on the controller"];
+    }
+    if (padEl.textContent !== status[1]) { padEl.textContent = status[1]; padEl.className = status[0]; }
+    for (const p of pads) {
+      const a = !!(p.buttons[0] && p.buttons[0].pressed);
+      const b = !!(p.buttons[1] && p.buttons[1].pressed);
+      const was = prev[p.index] || [a, b];   // first sighting: don't fire on a held button
+      if (a && !was[0]) pressA();
+      if (b && !was[1]) pressB();
+      prev[p.index] = [a, b];
+    }
+  }
+  window.addEventListener("gamepadconnected", () => { everSeen = true; });
+  window.addEventListener("gamepaddisconnected", (e) => { delete prev[e.gamepad.index]; });
+
+  // ---------- Keyboard fallback for testing: Space = A, R = B ----------
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat) return;
+    if (e.code === "Space") { e.preventDefault(); pressA(); }
+    else if (e.code === "KeyR") { e.preventDefault(); pressB(); }
+  });
+
+  // ---------- Block zoom / scroll ----------
+  ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault()));
+  document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+  let lastTouch = 0;
+  document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 350) e.preventDefault(); lastTouch = n; }, { passive: false });
+  document.addEventListener("dblclick", e => e.preventDefault());
+
+  // ---------- Main loop ----------
+  function frame() {
+    pollPads();
+    if (phase === "running" && DURATION - elapsed() <= 0) finish();
+    render();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // Test hook (read-only state)
+  window.__timer = { get phase() { return phase; }, remaining, get buzzing() { return buzzing; }, get image() { return shownImg; } };
+})();
+</script>
+</body>
+</html>

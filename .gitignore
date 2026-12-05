@@ -1,0 +1,6 @@
+# personal reference photos and full-size candidates stay local
+refs/
+assets/candidates/
+assets/candidates_photo/
+screenshots/
+__pycache__/
