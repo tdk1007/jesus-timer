@@ -17,7 +17,7 @@ A 40-second countdown for iPhone, driven by an Xbox controller. One static page,
 
 ## Every time you play
 
-1. Open the app from the Home Screen.
+1. Open the link in Safari.
 2. **Tap the screen once** ("Tap to start"). This one tap turns the sound on. iPhone won't let a
    web page make sound until you touch the screen, and a controller press doesn't count.
 3. **Press any button on the controller** so Safari notices it. The small text at the bottom
